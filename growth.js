@@ -52,9 +52,22 @@ function renderGrowthData(events,webOrders){
   const orders=webOrders.filter(x=>x.ref===code);
   const paid=s.o.filter(x=>x['KOC編號']===code);
   const expense=db.costs.filter(x=>x['KOC編號']===code).reduce((a,x)=>a+number(x['金額']),0);
-  return {code,visits:new Set(ev.filter(x=>x.event_type==='visit').map(x=>x.visitor_id)).size,
-   checkout:new Set(ev.filter(x=>x.event_type==='checkout').map(x=>x.visitor_id)).size,
-   reservations:orders.length,confirmed:paid.length,revenue:paid.reduce((a,x)=>a+number(x['商品實收']),0),expense};
+  const profile=db.people.find(x=>x['KOC編號']===code);
+  const latestMetrics=db.metrics.filter(x=>x['KOC編號']===code);const views=latestMetrics.reduce((a,x)=>a+number(x['瀏覽數']),0);const interactions=latestMetrics.reduce((a,x)=>a+number(x['互動數']),0);
+  const rev=paid.reduce((a,x)=>a+number(x['商品實收']),0);
+  const goods=paid.reduce((a,x)=>a+number(x['商品成本']),0);
+  const gross=rev-goods-expense;
+  const uniqueVisits=new Set(ev.filter(x=>x.event_type==='visit').map(x=>x.visitor_id)).size;
+  const hasSample=uniqueVisits>=20||paid.length>=3;
+  const score=hasSample?Math.max(0,Math.min(100,Math.round(
+    (gross>0?Math.min(gross/Math.max(rev,1),0.6)/0.6:0)*40+
+    (uniqueVisits?Math.min(orders.length/uniqueVisits,0.15)/0.15:0)*25+
+    (views?Math.min((interactions/views)/0.1,1):0)*5+
+    (profile?.['合作意願']==='已合作'?10:0)+
+    (profile?.['續約']==='推薦'?20:0)
+  ))):null;
+  return {code,visits:uniqueVisits,checkout:new Set(ev.filter(x=>x.event_type==='checkout').map(x=>x.visitor_id)).size,
+   reservations:orders.length,confirmed:paid.length,revenue:rev,expense,gross,score};
  }).sort((a,b)=>b.revenue-a.revenue||b.reservations-a.reservations);
  return '<section class="v13-block"><h2>品牌銷售漏斗</h2><p class="muted">瀏覽與開始結帳為本站記錄的瀏覽器識別數，可能受到重複裝置及封鎖追蹤影響；未包含社群平台內瀏覽。</p>'
  +'<div class="v13-funnel">'+[['購買頁訪客',visits],['開始結帳訪客',checkouts],['網站預訂單',ordered],['已付款且送達',s.o.length]].map(([name,value],i)=>'<div class="v13-step"><span>'+esc(name)+'</span><strong>'+value+'</strong></div>').join('')+'</div>'
@@ -63,8 +76,8 @@ function renderGrowthData(events,webOrders){
  +'<section class="v13-block"><h2>利潤與效益</h2>'
  +cards([['商品成本',moneyV(s.goods),'有效訂單成本'],['合作及專案費',moneyV(marketing),'已登記費用'],['貢獻損益',moneyV(contribution),'未列固定成本與稅費'],['每筆有效訂單專案費',s.o.length?moneyV(marketing/s.o.length):'—','專案費 ÷ 有效訂單']])
  +'</section>'
- +'<section class="v13-block"><h2>KOC 歸因與績效</h2><p class="muted">依可結算營收優先排列；網站預訂尚未等於成交。無推薦碼的流量不計入個別 KOC。</p>'
- +table(byCreator,['KOC','頁面訪客','結帳訪客','預訂','有效訂單','可結算營收','已登記費用'],r=>'<tr><td>'+esc(r.code)+'</td><td>'+r.visits+'</td><td>'+r.checkout+'</td><td>'+r.reservations+'</td><td>'+r.confirmed+'</td><td>'+moneyV(r.revenue)+'</td><td>'+moneyV(r.expense)+'</td></tr>')
+ +'<section class="v13-block"><h2>KOC 歸因與績效</h2><p class="muted">依可結算營收排序；網站預訂不等於成交。績效評分為初步參考，包含貢獻毛利、預訂轉換與合作標記；頁面訪客少於 20 且有效訂單少於 3 筆時標記「樣本不足」，不直接淘汰。</p>'
+ +table(byCreator,['KOC','頁面訪客','結帳訪客','預訂','有效訂單','可結算營收','貢獻利潤','績效分級'],r=>'<tr><td>'+esc(r.code)+'</td><td>'+r.visits+'</td><td>'+r.checkout+'</td><td>'+r.reservations+'</td><td>'+r.confirmed+'</td><td>'+moneyV(r.revenue)+'</td><td>'+moneyV(r.gross)+'</td><td>'+(r.score===null?'樣本不足':r.score+' / '+(r.score>=75?'A':r.score>=50?'B':'C'))+'</td></tr>')
  +'</section><section class="v13-block"><h2>資料判讀提醒</h2><p class="muted">目前網站訂單沒有付款金流回傳，仍需在訂單出貨頁人工標記付款及送達。業主成效應以已確認的訂單、退貨和完整成本為準。前端事件追蹤不防刻意造假，不能當作結算唯一依據。</p></section>';
 }
 window.v13Refresh=async function(){
