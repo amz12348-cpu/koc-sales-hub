@@ -1,2 +1,72 @@
-<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>協興蛋業｜年節禮盒預訂</title><style>body{font:16px system-ui;background:#f4f6f5;color:#183c34;max-width:600px;margin:30px auto;padding:20px}form{background:white;padding:24px;border-radius:14px}label{display:block;margin-top:14px}input,select,button{box-sizing:border-box;width:100%;padding:12px;font:inherit;border:1px solid #ccc;border-radius:7px}button{background:#24654e;color:white;margin-top:20px}button:disabled{opacity:.5}</style><h1>協興蛋業｜年節禮盒預訂</h1><p>提交後由店家確認庫存、運費及付款方式；本頁不會扣款。</p><form id="order"><label>商品<select id="product" required></select></label><label>數量<input id="qty" type="number" min="1" max="20" value="1" required></label><p id="total"></p><label>收件人<input id="recipient" maxlength="80" required></label><label>聯絡電話<input id="phone" type="tel" minlength="8" maxlength="30" required></label><label>配送地址<input id="address" minlength="5" maxlength="300" required></label><p>資料將提供協興蛋業及受委託的訂單管理人員，用於聯絡、付款確認與配送。</p><label><input style="width:auto" type="checkbox" required> 我同意提供上述資料以處理本次訂單</label><button id="submit" disabled>送出預訂</button><p id="result" role="status"></p></form><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="cloud.js"></script><script>
-const el=id=>document.getElementById(id);let products=[],requestId=crypto.randomUUID();function total(){let p=products.find(x=>x.id===el('product').value);el('total').textContent='商品小計 NT$ '+((p?.price||0)*Number(el('qty').value))+'（運費另確認）'}async function init(){let {data,error}=await client.from('koc_catalog').select('id,name,price');if(error){el('result').textContent='暫時無法讀取商品';return}products=data;for(let p of products)el('product').add(new Option(p.name+' NT$ '+p.price,p.id));el('submit').disabled=!products.length;total()}el('product').onchange=el('qty').oninput=total;el('order').onsubmit=async e=>{e.preventDefault();el('submit').disabled=true;try{let {data,error}=await client.rpc('koc_submit_order',{p_id:requestId,p_product:el('product').value,p_quantity:Number(el('qty').value),p_ref:new URLSearchParams(location.search).get('ref'),p_recipient:el('recipient').value,p_phone:el('phone').value,p_address:el('address').value});if(error)throw error;el('result').textContent='預訂已送出，編號：'+data+'。請等待店家聯絡。';for(let x of el('order').elements)x.disabled=true}catch(e){el('result').textContent='送出失敗，請重試';el('submit').disabled=false}};init();</script></html>
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>KOC Sales Hub｜品牌商品預訂</title>
+<style>
+*{box-sizing:border-box}body{font:16px system-ui,"Microsoft JhengHei",sans-serif;margin:0;background:#f3f7f4;color:#1d4035}main{max-width:640px;margin:28px auto;padding:16px}header{background:#19523c;color:white;border-radius:15px;padding:24px;margin-bottom:15px}header h1{margin:4px 0 8px;font-size:27px}header p{color:#cbe0d2;font-size:14px;margin:0}form,.info{border:1px solid #d9e6dd;border-radius:15px;background:white;padding:22px;margin-bottom:14px}label{display:block;margin:14px 0 4px;font-size:14px;font-weight:650}input:not([type=checkbox]),select,button{width:100%;padding:12px;border:1px solid #c7d9cc;border-radius:9px;font:inherit}input[type=checkbox]{width:auto}button{background:#236348;color:white;margin-top:18px;border:0;cursor:pointer;font-weight:700}button:disabled{opacity:.52;cursor:not-allowed}.total{background:#eff8f0;padding:13px;border-radius:10px;font-weight:700}.muted{color:#647c6e;font-size:13px;line-height:1.65}.hint{font-size:12px;color:#62786b}.error{color:#b13b36}a{color:#236348}.line{display:flex;align-items:flex-start;gap:8px;margin:15px 0}.line label{margin:0;font-weight:400}#result{white-space:pre-wrap}
+</style>
+</head>
+<body>
+<main>
+<header><div class="hint" style="color:#cbe0d2">KOC Sales Hub · 商品預訂</div><h1 id="brandName">正在讀取品牌…</h1><p>本頁僅接受商品預訂，付款、配送及運費由店家另行確認。</p></header>
+<form id="order">
+<label for="product">選擇商品</label><select id="product" required></select>
+<label for="qty">數量</label><input id="qty" type="number" min="1" max="20" value="1" required>
+<p class="total" id="total">商品金額 —</p>
+<label for="recipient">收件人</label><input id="recipient" maxlength="80" required autocomplete="name">
+<label for="phone">聯絡電話</label><input id="phone" type="tel" inputmode="tel" minlength="8" maxlength="30" required autocomplete="tel">
+<label for="address">配送地址</label><input id="address" minlength="5" maxlength="300" required autocomplete="street-address">
+<p class="muted">我們會將您提供的姓名、電話及地址用於聯繫、確認訂單、安排配送，以及必要的售後處理。資料由該商品所屬品牌及受委託的管理人員處理；如不希望提供資料，請勿送出訂單。</p>
+<div class="line"><input id="agree" type="checkbox" required><label for="agree">我已閱讀並同意以上訂單個資使用說明。</label></div>
+<div style="display:none" aria-hidden="true"><input id="companySite" autocomplete="off" tabindex="-1"></div>
+<button id="submit" disabled>送出商品預訂</button><p class="muted" id="result" role="status"></p>
+</form>
+<div class="info"><b>下單提醒</b><p class="muted">這不是線上付款頁。預訂成功後，請等待店家確認訂單及付款方式。為避免重複訂單，送出後請勿反覆按下提交。</p></div>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="cloud.js"></script>
+<script>
+const el=id=>document.getElementById(id);
+const params=new URLSearchParams(location.search), brand=params.get('brand')||'xiexing', ref=params.get('ref');
+let catalog=[],requestId=crypto.randomUUID(),visitorId;
+try{visitorId=sessionStorage.getItem('koc-v13-visitor')||crypto.randomUUID();sessionStorage.setItem('koc-v13-visitor',visitorId)}catch{visitorId=crypto.randomUUID()}
+function total(){const p=catalog.find(x=>x.product_id===el('product').value),n=Number(el('qty').value);el('total').textContent=p?'商品小計 NT$ '+(Number(p.price)*n).toLocaleString('zh-TW')+'（不含另行確認的運費）':'請選擇商品'}
+async function track(kind){try{await client.rpc('koc_v13_track',{p_id:crypto.randomUUID(),p_brand:brand,p_ref:ref,p_visitor:visitorId,p_type:kind})}catch{}}
+async function init(){
+try{
+const [b,c]=await Promise.all([
+ client.from('koc_v13_brands').select('name').eq('id',brand).single(),
+ client.from('koc_v13_catalog').select('product_id,name,price,stock').eq('brand_id',brand).gt('stock',0).order('name')
+]);
+if(b.error||c.error)throw b.error||c.error;
+el('brandName').textContent=b.data.name+'｜商品預訂';document.title=b.data.name+'｜商品預訂';
+catalog=c.data||[];
+const select=el('product');select.innerHTML='';
+for(const p of catalog){const opt=new Option(p.name+' NT$ '+Number(p.price).toLocaleString('zh-TW'),p.product_id);select.add(opt)}
+if(!catalog.length){el('result').textContent='目前沒有可預訂的商品';return}
+el('submit').disabled=false;total();track('visit');
+}catch(e){el('brandName').textContent='暫時無法顯示商店';el('result').textContent='商品無法載入，請稍後再試。'}
+}
+el('product').onchange=el('qty').oninput=total;
+el('order').onsubmit=async e=>{
+e.preventDefault();
+if(el('companySite').value)return;
+const p=catalog.find(x=>x.product_id===el('product').value),qty=Number(el('qty').value);
+if(!p||!Number.isInteger(qty)||qty<1||qty>20){el('result').textContent='請確認商品與數量';return}
+el('submit').disabled=true;el('result').textContent='正在送出預訂…';
+await track('checkout');
+try{
+const {data,error}=await client.rpc('koc_v13_submit',{
+p_id:requestId,p_brand:brand,p_product:p.product_id,p_quantity:qty,p_ref:ref,
+p_recipient:el('recipient').value.trim(),p_phone:el('phone').value.trim(),p_address:el('address').value.trim()
+});
+if(error)throw error;
+el('result').textContent='預訂成功！訂單編號：'+data+'。請等待品牌人員確認付款及配送。';
+for(const input of el('order').elements)input.disabled=true;
+}catch(err){el('result').textContent='送出失敗：'+(err.message||'請稍後重試');el('submit').disabled=false}
+};
+init();
+</script>
+</body>
+</html>
