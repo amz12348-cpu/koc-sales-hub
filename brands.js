@@ -19,6 +19,43 @@ return '<div class="new-hero"><div><small>WORKSPACE / '+esc(brand)+'</small><h2>
 +'<div class="new-grid"><section class="new-panel"><div class="new-heading"><h2>社群成效</h2><button onclick="go(\'report\')">查看報告 →</button></div>'+['Threads','Instagram'].map(p=>{let m=s.m.filter(r=>r['平台']===p);return '<div class="new-line"><b>'+p+'</b><span>'+sum(m,'瀏覽數').toLocaleString()+' 次瀏覽</span><span>'+sum(m,'導購點擊').toLocaleString()+' 點擊</span></div>'}).join('')+'<p class="new-help">瀏覽數採貼文最新累計值，不代表不重複觸及。</p></section>'
 +'<section class="new-panel"><div class="new-heading"><h2>銷售與成本</h2><button onclick="go(\'report\')">詳細報表 →</button></div>'+[['有效訂單',s.o.length+' 筆'],['可結算銷售',money(s.rev)],['商品成本',money(s.goods)],['專案費用',money(s.cost)],['專案損益',money(s.profit)]].map((r,i)=>'<div class="new-line'+(i===4?' last':'')+'"><span>'+r[0]+'</span><b>'+r[1]+'</b></div>').join('')+'<p class="new-help">有效訂單為已付款且已送達。</p></section></div>'
 }
+
+function reportMetric(label,value,detail,accent){return '<div class="report-metric'+(accent?' report-accent':'')+'"><span>'+label+'</span><strong>'+value+'</strong><small>'+detail+'</small></div>'}
+function reportGroup(label,title,subtitle,cards){
+return '<section class="report-group"><div class="report-group-header"><div><span class="report-eyebrow">'+label+'</span><h2>'+title+'</h2><p>'+subtitle+'</p></div></div><div class="report-metric-grid">'+cards.join('')+'</div></section>'
+}
+dashboard=function(s){
+ const pendingQty=sum(s.paid.filter(r=>['待處理','待出貨'].includes(r['出貨'])),'數量');
+ const estimatedMargin=sum(s.paid,'商品實收')-sum(s.paid,'商品成本');
+ const kocCount=new Set(s.p.map(r=>r['KOC編號'])).size;
+ return '<div class="report-summary">'
+ +reportGroup('01 / SALES','訂單與銷售','查看訂單進度、已收款及可結算的銷售成果',[
+  reportMetric('累計訂單',s.all.length+' 筆','包含所有訂單狀態'),
+  reportMetric('已收款金額',money(sum(s.paid,'商品實收')),'已付款且未取消'),
+  reportMetric('有效訂單',s.o.length+' 筆','已付款且已送達'),
+  reportMetric('可結算銷售額',money(s.rev),'符合結算條件',true),
+  reportMetric('平均客單',money(s.o.length?s.rev/s.o.length:0),'可結算銷售額 ÷ 有效訂單'),
+  reportMetric('待出貨商品',pendingQty+' 件','已付款待出貨')
+ ])
+ +reportGroup('02 / CONTENT','KOC 與社群曝光','追蹤已發布內容的數量、瀏覽與互動',[
+  reportMetric('已發布 KOC',kocCount+' 位','依已發布合作去重'),
+  reportMetric('已發布篇數',s.p.length+' 篇','合作內容'),
+  reportMetric('累計瀏覽',sum(s.m,'瀏覽數').toLocaleString(),'各篇最新或期間增量',true),
+  reportMetric('累計互動',sum(s.m,'互動數').toLocaleString(),'各篇最新或期間增量'),
+  reportMetric('導購點擊',sum(s.m,'導購點擊').toLocaleString(),'各篇最新或期間增量')
+ ])
+ +reportGroup('03 / FINANCE','成本、效率與損益','將商品成本與行銷費用分開查看',[
+  reportMetric('商品成本',money(s.goods),'有效訂單成本'),
+  reportMetric('專案費用',money(s.cost),'已登記行銷與合作費用'),
+  reportMetric('每單專案成本',s.o.length?money(s.cost/s.o.length):'—','專案費用 ÷ 有效訂單'),
+  reportMetric('預估商品毛利',money(estimatedMargin),'已收款減對應商品成本'),
+  reportMetric('專案損益',money(s.profit),'可結算銷售－成本－費用',true)
+ ])
+ +'</div>';
+};
+const reportStyles=document.createElement('style');
+reportStyles.textContent='.report-summary{display:grid;gap:14px;margin-bottom:18px}.report-group{padding:22px!important;margin-bottom:0!important;border:1px solid #dfeae3!important;border-radius:14px;background:white}.report-group-header{margin-bottom:15px}.report-eyebrow{color:#568b74;font-size:11px;font-weight:800;letter-spacing:1.3px}.report-group-header h2{margin:3px 0 0;font-size:18px}.report-group-header p{color:#779083;font-size:12px;margin:4px 0 0}.report-metric-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.report-metric{background:#f7faf8;border:1px solid #e8eee9;border-radius:10px;padding:16px;min-width:0}.report-metric span{display:block;font-size:13px;color:#56776a}.report-metric strong{display:block;font-size:23px;letter-spacing:-.3px;margin:7px 0;color:#1d3d31}.report-metric small{display:block;color:#8ca098;font-size:11px}.report-metric.report-accent{background:#e7f4ec;border-color:#cae7d5}.report-metric.report-accent strong{color:#176044}@media(max-width:1100px){.report-metric-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:570px){.report-metric-grid{grid-template-columns:1fr}.report-group{padding:17px!important}}@media print{.report-group{break-inside:avoid}}';
+document.head.appendChild(reportStyles);
 render=function(){originalRender();let b=db.brands.find(x=>x.id===db.activeBrand)||db.brands[0],sm=document.querySelector('header small.muted');if(sm)sm.textContent='品牌管理 / '+b.name;let p=document.getElementById('brand-picker');if(p){p.innerHTML=db.brands.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.name)+'</option>').join('');p.value=db.activeBrand}let sb=document.getElementById('selected-brand');if(sb)sb.textContent=b.name;if(page==='home')document.getElementById('view').innerHTML=home()};
 const side=document.querySelector('aside'),box=document.createElement('div');box.className='new-sidebar-brand';box.innerHTML='<small>目前管理品牌</small><strong id="selected-brand"></strong>';side.insertBefore(box,side.querySelector('nav'));
 const panel=document.createElement('section');panel.className='new-brand-panel';panel.innerHTML='<div class="new-brand-label">目前管理品牌</div><div class="new-brand-actions"><select id="brand-picker" onchange="changeBrand(this.value)"></select><button onclick="addBrand()">＋ 新增品牌</button></div><small>各業主分開查看及管理；公開購買功能目前僅支援原品牌。</small>';
